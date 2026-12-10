@@ -1,0 +1,24 @@
+{
+  "route": "pk",
+  "cells": 4096,
+  "seed": 1,
+  "steps": 15000,
+  "batch": 64,
+  "lr": 0.001,
+  "curriculum": [
+    [
+      1000,
+      16
+    ],
+    [
+      2000,
+      32
+    ],
+    [
+      15000,
+      64
+    ]
+  ],
+  "eval_every": 250,
+  "checkpoint_every": 1000
+}
