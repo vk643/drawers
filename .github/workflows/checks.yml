@@ -1,0 +1,78 @@
+name: Reproduction smoke tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux x86-64 CPU / minimum dependencies
+            os: ubuntu-24.04
+            python: '3.12'
+            torch: '2.8.0'
+            numpy: '2.0.0'
+          - name: Linux x86-64 CPU / archival versions
+            os: ubuntu-24.04
+            python: '3.14.3'
+            torch: '2.14.1'
+            numpy: '2.5.4'
+          - name: Apple Silicon CPU / archival environment
+            os: macos-15
+            python: '3.14.3'
+            torch: '2.14.1'
+            numpy: '2.5.4'
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install and verify runtime
+        shell: bash
+        env:
+          TORCH_VERSION: ${{ matrix.torch }}
+          NUMPY_VERSION: ${{ matrix.numpy }}
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            test "$(uname -m)" = x86_64
+            python -m pip install "torch==$TORCH_VERSION" --index-url https://download.pytorch.org/whl/cpu
+          else
+            test "$(uname -m)" = arm64
+            python -m pip install "torch==$TORCH_VERSION"
+          fi
+          python -m pip install "numpy==$NUMPY_VERSION" .
+          python -c "import platform, torch, numpy; print(platform.platform(), torch.__version__, torch.version.git_version, numpy.__version__)"
+      - name: Unit tests and both router smokes
+        run: |
+          python -m unittest discover -s tests -v
+          drawers-mqar smoke --output runs/ci-smoke
+      - name: Inspect held-out generator stages
+        if: matrix.torch == '2.14.1'
+        run: |
+          python - <<'PY'
+          from hashlib import sha256
+          import torch
+          from drawers.mqar import KEYS, MASK, SEEDS, batch, input_digest
+          torch.set_num_threads(1)
+          for facts in (1024, 2048):
+              for seed in SEEDS:
+                  rng = torch.Generator().manual_seed(seed)
+                  keys = torch.rand(16, KEYS, generator=rng)
+                  values = torch.randint(KEYS, MASK, (16, facts), generator=rng)
+                  queries = torch.rand(16, facts, generator=rng)
+                  x, y = batch(16, facts, torch.Generator().manual_seed(seed))
+                  hashes = [sha256(t.numpy().tobytes()).hexdigest()
+                            for t in (keys, keys.argsort(-1), values, queries)]
+                  print(f"{facts=} {seed=} key_draw/sort/value_draw/query_draw: {' '.join(hashes)} batch: {input_digest(x, y)}")
+          PY

@@ -21,3 +21,9 @@ A fresh Git checkout on Apple Silicon built both a wheel and a source archive us
 - The Git tree, history, wheel, and source archive were screened for common credential and private-host/path signatures and unexpected artifact types. The source archive includes the configs, tests, citation metadata, and evidence. The wheel supplies the library and CLI.
 
 No full retraining was performed for this release candidate. The archived results and historical timings are separate from these acceptance checks.
+
+## Release 0.1.1
+
+The [reproduction smoke workflow](.github/workflows/checks.yml) exercises Linux x86-64 CPU at the dependency floors (Python 3.12, PyTorch 2.8.0, NumPy 2.0.0), Linux x86-64 CPU at the archival package versions, and the Apple Silicon archival environment. Each job runs the unit suite and both two-step train-and-score smokes. These are compatibility checks on the specified configurations. They do not measure benchmark recall or establish full-length training, CUDA, or general platform support.
+
+The exact archived fingerprint test has a verified-runtime guard. The generator is unchanged. All jobs check the generated key/value pairs, query permutation, masks and labels, and repeatability with a seeded local generator.

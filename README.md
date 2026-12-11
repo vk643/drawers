@@ -1,8 +1,10 @@
 # Drawers Memory
 
-Companion software for *Drawers: Margin-Routed Sparse Mutable Memory with Binary Addresses* by Viacheslav Kliuchnikov.
+Drawers is a neural memory that stores values in addressable cells and updates a small set of cells for each token. On the archived Masked MQAR task at 4,096 cells per head and 4,096 held-out facts, mean recall across three matched seeds was **69.23% for Drawers** and **62.50% for PK-strong**. Drawers led in two pairs and trailed in one.
 
-This repository implements the clean, four-table Drawers operator and a matched learned-product-key routing control. The Masked MQAR experiments use a synthetic task and need no downloaded data or pretrained weights.
+Each head selects **16 distinct cells per token**. Drawers selects four cells in each of four tables. **PK-strong** is a matched control that selects the global top 16 from summed scores over two learned subkey banks. Both reuse their selected cells for reading and writing and share the same memory update and backbone.
+
+Companion software for *Drawers: Margin-Routed Sparse Mutable Memory with Binary Addresses* by Viacheslav Kliuchnikov. The synthetic Masked MQAR task requires no downloaded data or pretrained weights.
 
 ## Operator
 
@@ -23,7 +25,7 @@ PK-strong keeps the same body, tied update, state size, and 16 touches. It repla
 
 ## Install and reproduce
 
-The verified environment is Apple Silicon with CPython 3.14.3, PyTorch 2.14.1 and NumPy 2.5.4. Use a fresh virtual environment. The package requires Python 3.12+ and compatible wheels for the pinned dependencies. Apple Silicon and an MPS-enabled PyTorch build are needed for MPS commands. The CPU component benchmark requires a C++17 compiler.
+The package requires Python 3.12+, PyTorch 2.8+, and NumPy 2.0+. These are dependency floors. See [validation](VALIDATION.md) for checked configurations. MPS commands require Apple Silicon and an MPS-enabled PyTorch build. The CPU component benchmark requires a C++17 compiler.
 
 ```sh
 python -m pip install .
@@ -32,6 +34,12 @@ drawers-mqar smoke --output runs/smoke
 ```
 
 The smoke runs two tiny optimizer steps and one held-out load for each router. It verifies the train/checkpoint/score path.
+
+### Historical input fingerprints
+
+The exact archived input/target test runs on Apple Silicon macOS with CPython 3.14.3, PyTorch 2.14.1 (build `5c488690`), and NumPy 2.5.4. Use [the archival requirements](requirements-archive.txt) to install those dependency versions (`python -m pip install -r requirements-archive.txt`). The file pins Python packages. Select CPython 3.14.3 and check the PyTorch build separately.
+
+Other environments skip the exact hash comparison and still test the task structure, query masks and labels, and deterministic replay within the same runtime. Seeds specify a local generator stream. Matching seed and package version numbers do not guarantee identical tensors across platforms. The original generator and archived scores are preserved.
 
 ```sh
 drawers-mqar train --config configs/drawers-1024.json --device mps --output runs/drawers-1024

@@ -1,0 +1,4 @@
+# Verified fingerprint replay: macOS on Apple Silicon, CPython 3.14.3.
+# PyTorch build (torch.version.git_version): 5c4886908584029761b579af026dcfb627c84070
+torch==2.14.1
+numpy==2.5.4

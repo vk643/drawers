@@ -1,6 +1,6 @@
 # Source and protocol provenance
 
-The standalone implementation follows an archival project snapshot. The references below name historical project files and immutable source IDs for reproducibility. The archive itself is not a dependency.
+Source identifiers and SHA-256 digests below tie the runnable Masked MQAR operator and benchmark to their archived counterparts.
 
 | Release component | Archive record |
 |---|---|
@@ -11,14 +11,13 @@ The standalone implementation follows an archival project snapshot. The referenc
 | 1,024 and 4,096-cell archived held-out rows | Drawers-1024 `f046b142576cbb67f2369f194ee9b79a863d842c1db2f79d93b4bb7ccba727af`, PK-1024 `62156a13f3b2bd0ea19d4a3f6ace84bea5d3013e4a064f382eab9ee74d72e38a`, Drawers-4096 `e830429605e4a92e5fdc768be3f123e7a3aa9ed6da7cfe8e8ab90e932558f675` (checkpoint SHA-256). |
 | Compiled selector and component benchmark | `router.cc` and `scale_decode.py` from project commit `34422d62de5acbccaf41514d03fa286c22db29cf`. The standalone driver drops host orchestration and adds full-model decode. |
 
-The tests verify the stored input/target fingerprints for both held-out seeds at 1,024 and 2,048 facts. The reference recurrence, decoder, and optimized selector have independent checks. The configs reproduce the model and experimental protocol. They do not promise bitwise identical retraining across hardware, framework versions, or ties. Archived full runs, their checkpoints, and their machine-specific scheduling machinery are outside the package. The completed 4,096-cell PK runs and the additional paired seeds at 1,024 and 4,096 cells are included as archived scores in `evidence/masked-mqar.json`. The table's older checkpoint references remain useful for seed-0 provenance.
+The exact input/target fingerprints at 1,024 and 2,048 facts test the archived runtime described in the [README](README.md#historical-input-fingerprints). The generator also has platform-independent task-structure and local-repeatability tests. The standalone configs specify the experiment protocol. Checkpoints and source receipts are held separately.
 
 ## Evidence exports
 
-- `evidence/masked-mqar.json` retains per-sequence correct counts, available matched input/target fingerprints, step and checkpoint hashes, and the SHA-256 of each original receipt or report. The 256-cell export includes seven native loads from the original Drawers and PK score artifacts. The frozen parity report cross-checks three overlapping loads. The older score artifacts do not contain the later capacity fingerprint fields. The separate SDM receipt includes matched input fingerprints and is explicitly partial at 14,500 updates.
-- `evidence/decode-components.json` retains the raw timing rounds from archive commit `5c2b00c`, with the machine identified by chip.
-- `evidence/decode-full-historical.json` retains the separate checkpoint-decoder timing stream and parity data. Its source IDs and original archive hash identify the historical protocol. The public benchmark is a standalone implementation with a different full-decode workload.
-- The exports omit absolute paths, host identifiers, queue settings and checkpoints. The original archive is private. The manuscript itself is maintained separately.
+- `evidence/masked-mqar.json` preserves counts, checkpoint and receipt hashes, and input fingerprints where recorded. It includes a separately labeled 14,500-step SDM checkpoint.
+- `evidence/decode-components.json` preserves timing rounds from archive commit `5c2b00c`. `evidence/decode-full-historical.json` preserves the separate checkpoint-decoder timing stream, parity checks, and source hashes. The runnable full-decode benchmark uses initialized weights.
+- The [archive supplement](evidence/README.md) contains recorded Palindrome, enwik8, repeat, continuation, and diagnostic evidence.
 
 ## Companion manuscript
 

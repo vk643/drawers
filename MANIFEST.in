@@ -1,5 +1,5 @@
 include LICENSE
-include ATTRIBUTION.md CITATION.cff PROVENANCE.md VALIDATION.md
+include ATTRIBUTION.md CITATION.cff PROVENANCE.md VALIDATION.md requirements-archive.txt
 include benchmarks/decode.py benchmarks/router.cc
 recursive-include configs *.json
 recursive-include tests *.py

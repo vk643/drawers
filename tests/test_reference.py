@@ -1,9 +1,12 @@
+import platform
+import sys
 import unittest
 
+import numpy as np
 import torch
 
 from drawers import Memory, Model
-from drawers.mqar import MASK, SEEDS, batch, input_digest
+from drawers.mqar import KEYS, MASK, SEEDS, batch, input_digest
 from drawers.operator import (binary_addresses, block_triangular_solve, chunk_delta,
                               normalized, product_addresses, step_delta)
 
@@ -119,6 +122,54 @@ class ReferenceTests(unittest.TestCase):
                 incremental = torch.stack([model.step(t, state) for t in tokens.unbind(1)], 1)
                 torch.testing.assert_close(incremental, model(tokens), rtol=2e-4, atol=2e-5)
 
+    def test_masked_mqar_batch_structure(self):
+        for facts in (1, 17, 1024, KEYS):
+            with self.subTest(facts=facts):
+                tokens, targets = batch(3, facts, torch.Generator().manual_seed(7))
+                self.assertEqual(tokens.shape, (3, 4 * facts))
+                self.assertEqual(targets.shape, tokens.shape)
+                self.assertEqual(tokens.dtype, torch.int64)
+                self.assertEqual(targets.dtype, torch.int64)
+                keys = tokens[:, :2 * facts:2]
+                values = tokens[:, 1:2 * facts:2]
+                queries = tokens[:, 2 * facts::2]
+                labels = targets[:, 2 * facts::2]
+                self.assertTrue(((0 <= keys) & (keys < KEYS)).all())
+                self.assertTrue(((KEYS <= values) & (values < MASK)).all())
+                sorted_keys, key_order = keys.sort(dim=-1)
+                sorted_queries, query_order = queries.sort(dim=-1)
+                self.assertTrue((sorted_keys.diff(dim=-1) > 0).all())
+                self.assertTrue(torch.equal(sorted_keys, sorted_queries))
+                self.assertTrue(torch.equal(values.gather(1, key_order),
+                                            labels.gather(1, query_order)))
+                self.assertTrue((tokens[:, 2 * facts + 1::2] == MASK).all())
+                self.assertTrue((targets[:, :2 * facts] == -100).all())
+                self.assertTrue((targets[:, 2 * facts + 1::2] == -100).all())
+
+    def test_masked_mqar_seeded_stream(self):
+        first = torch.Generator().manual_seed(SEEDS[0])
+        replay = torch.Generator().manual_seed(SEEDS[0])
+        other = torch.Generator().manual_seed(SEEDS[1])
+        global_state = torch.get_rng_state()
+        for facts in (17, 1024):
+            x, y = batch(3, facts, first)
+            same_x, same_y = batch(3, facts, replay)
+            other_x, _ = batch(3, facts, other)
+            self.assertTrue(torch.equal(x, same_x))
+            self.assertTrue(torch.equal(y, same_y))
+            self.assertTrue(torch.equal(first.get_state(), replay.get_state()))
+            self.assertFalse(torch.equal(x, other_x))
+        self.assertTrue(torch.equal(torch.get_rng_state(), global_state))
+
+    @unittest.skipUnless(
+        platform.system() == "Darwin" and platform.machine() == "arm64"
+        and sys.implementation.name == "cpython" and sys.version_info[:3] == (3, 14, 3)
+        and torch.__version__ == "2.14.1"
+        and torch.version.git_version == "5c4886908584029761b579af026dcfb627c84070"
+        and np.__version__ == "2.5.4",
+        "Archived tensor digests are verified on Apple Silicon macOS with CPython 3.14.3, "
+        "PyTorch 2.14.1 (5c488690), and NumPy 2.5.4. Portable generator checks still run.",
+    )
     def test_archive_input_parity(self):
         archive = {
             1024: ("8f89cf80067f3dde30410723e1808efcefe7ab0a40274c1894d43f346ed428a1",
@@ -130,8 +181,6 @@ class ReferenceTests(unittest.TestCase):
             for seed, digest in zip(SEEDS, digests):
                 x, y = batch(16, facts, torch.Generator().manual_seed(seed))
                 self.assertEqual(input_digest(x, y), digest)
-                self.assertTrue((x[:, 2*facts+1::2] == MASK).all())
-                self.assertTrue((y[:, :2*facts] == -100).all())
 
 
 if __name__ == "__main__":
